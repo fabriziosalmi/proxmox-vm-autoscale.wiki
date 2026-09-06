@@ -17,3 +17,4 @@
 - [README](https://github.com/fabriziosalmi/proxmox-vm-autoscale#readme)
 - [Releases](https://github.com/fabriziosalmi/proxmox-vm-autoscale/releases)
 - [Issues](https://github.com/fabriziosalmi/proxmox-vm-autoscale/issues)
+- [Discussions](https://github.com/fabriziosalmi/proxmox-vm-autoscale/discussions)

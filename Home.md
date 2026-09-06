@@ -20,6 +20,10 @@ Linked, not copied, so there is one version to keep correct:
 - **[Before you open an issue](Before-You-Open-An-Issue)**: what to collect so a report is actionable, and what to redact before pasting it.
 - **[FAQ](FAQ)**: scope of the project, guest reboots, scaling granularity, and what it deliberately does not do.
 
+## Asking a question
+
+[Q&A](https://github.com/fabriziosalmi/proxmox-vm-autoscale/discussions/55) is for questions about running this against your own fleet. The [v1.6.0 announcement](https://github.com/fabriziosalmi/proxmox-vm-autoscale/discussions/56) explains why failed commands now appear in your log as `CommandFailed`, which is the one upgrade note worth reading before you upgrade rather than after.
+
 ## The one thing that catches almost everyone
 
 For changes to apply to a **running** guest, the VM needs both **NUMA** (Hardware, Processors, Enable NUMA) and **Hotplug** for CPU and Memory (Options, Hotplug). NUMA is a topology change and needs a guest reboot before it takes effect. Without them the service still issues the change, Proxmox marks it as pending, and nothing happens until the next reboot. Set `auto_configure_hotplug: true` and the service configures both for you.

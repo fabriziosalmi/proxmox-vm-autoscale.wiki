@@ -35,7 +35,7 @@ Fixed in **v0.1.1**: the host check now reads the `used` field from `pvesh` node
 
 ## `Error processing VM <id> on host <node>: 'ssh_port'`
 
-A KeyError, not a connection failure, which is why SSH from the same box works fine. `ssh_port` has no default and must be present for every host in `proxmox_hosts`:
+A KeyError, not a connection failure, which is why SSH from the same box works fine: the host block was read before the connection was attempted, and `ssh_port` was accessed without a default. Current code reads `host.get('ssh_port', 22)`, so on an up-to-date install the key is optional and omitting it means 22. On an affected version, add it explicitly to every host in `proxmox_hosts`:
 
 ```yaml
 proxmox_hosts:
@@ -46,7 +46,7 @@ proxmox_hosts:
     ssh_port: 22
 ```
 
-Reported in [#31](https://github.com/fabriziosalmi/proxmox-vm-autoscale/issues/31).
+Reported in [#31](https://github.com/fabriziosalmi/proxmox-vm-autoscale/issues/31). Setting it explicitly is harmless either way, and it documents a non-standard port for whoever reads the file next.
 
 ## `[Errno 24] Too many open files`
 
