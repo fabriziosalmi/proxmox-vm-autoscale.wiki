@@ -1,0 +1,1 @@
+Proxmox VM Autoscale · [README](https://github.com/fabriziosalmi/proxmox-vm-autoscale#readme) · [Documentation](https://fabriziosalmi.github.io/proxmox-vm-autoscale/) · [Releases](https://github.com/fabriziosalmi/proxmox-vm-autoscale/releases) · [Report a bug](https://github.com/fabriziosalmi/proxmox-vm-autoscale/issues/new)
