@@ -12,6 +12,13 @@ Not by itself. Scaling a running guest uses hotplug, which is why NUMA and hotpl
 
 One core, or 512 MB of RAM, per decision. Movement is bounded by `scaling_limits` and paced by `scale_cooldown`. It is deliberately unhurried: there is no burst mode and no prediction, just one instantaneous sample per cycle compared against your thresholds.
 
+Growing and shrinking are not symmetric. Adding capacity fails safe, so it acts
+on the first reading. Reclaiming memory from a guest that is using it can drive
+it into swap or to the OOM killer, and a vCPU unplug may simply be refused — so
+a shrink needs `scale_down_after_cycles` consecutive readings below the low
+threshold (two by default), and any reading back in the dead band resets the
+count.
+
 ### Why is `min_ram_mb` 1024 in the example?
 
 NUMA misbehaves below 1 GB. Setting a lower floor is asking for trouble that has nothing to do with this project.
@@ -64,6 +71,10 @@ No. There is no horizontal scaling: it never creates, clones, destroys or migrat
 ### Can I see what it would do without letting it act?
 
 Yes, `dry_run: true`. Everything is evaluated, no `qm set` is issued, the log records the decision, and notifications carry a `[DRY RUN]` prefix. This is the recommended way to pilot it.
+
+Reads still happen and the cooldown still applies, so what you see is a real
+evaluation against real usage at the cadence you would actually get — not a
+sketch.
 
 ### It is installed and nothing happens
 

@@ -2,6 +2,67 @@
 
 Every entry here is a real report from the [issue tracker](https://github.com/fabriziosalmi/proxmox-vm-autoscale/issues?q=is%3Aissue+is%3Aclosed), with what the cause turned out to be. All of them are fixed, so the first question to ask is which version you are running: **upgrade before debugging**, because several of these look like configuration mistakes and are not.
 
+## Everything looks configured, nothing ever scales, and the log blames an ACL token
+
+```
+[ERROR] Failed to check host resources: Command execution error:
+        user config - ignore invalid acl token 'root@pam!something'
+[ERROR] Error processing VM 101 on host pve1: Command execution error: ...
+```
+
+That message is a **warning** printed by `pvesh` on a call that **succeeded** — a
+stale API token entry in `/etc/pve/user.cfg` produces it and the command still
+exits 0. The host check raised on any non-empty stderr while ignoring the exit
+status it already had, so every VM on that node was skipped every cycle, for the
+lifetime of the service, with an error notification each time.
+
+Confirm on the node:
+
+```bash
+pvesh get /nodes/$(hostname)/status --output-format json >/dev/null
+echo "exit status: $?"     # 0, despite the warning
+```
+
+Fixed in **v1.7.1**: the gate judges by exit status. Found by running the
+service against a real Proxmox VE 9.1.7 node, where it was completely inert
+while 303 unit tests passed. Cleaning up the stale ACL entry removes the noise
+either way.
+
+## A scale-up made the guest smaller
+
+A guest with four cores, all online, asked to scale **up** and came back with
+two vCPUs.
+
+Proxmox omits `vcpus` from `qm config` when every core is online — which is the
+default, so most VMs have no `vcpus` line at all. The code read that absence as
+**1**, so a scale-up computed `1 < 4` and issued `qm set -vcpus 2`. A scale-down
+computed `max(1 - 1, 1)` and dropped straight to one, past the
+one-step-at-a-time rule.
+
+```bash
+qm config <vmid> | grep -E '^(cores|vcpus)'
+```
+
+No `vcpus` line means every core is online, not one. Fixed in **v1.7.1**;
+setting `vcpus` explicitly also side-steps it on an affected version.
+
+## The service refuses to start after upgrading
+
+```
+CRITICAL Refusing to start. 2 configuration problem(s) found:
+  - virtual_machines[0].proxmox_host: 'pve-typo' does not match any
+    proxmox_hosts name (pve1)
+  - scaling_limits.min_cores: 16 is above max_cores (8)
+```
+
+Not a regression. Before **v1.7.0** the only check was that four top-level keys
+existed, so a configuration could be half wrong and run anyway with the broken
+half silently ignored — which is how `scaling_limits`, per-VM `thresholds` and
+`ssh_port` each shipped inert. The whole file is now validated and every problem
+is listed at once, so one restart is enough to see all of them.
+
+An unknown key is a **warning**, not an error: the service starts and says so.
+
 ## The change shows up orange in the GUI and needs a reboot
 
 The service issues the change, Proxmox records it as pending, and the running guest is untouched. Editing the same value by hand in the GUI applies immediately, which makes it look like a permissions problem. It is not.

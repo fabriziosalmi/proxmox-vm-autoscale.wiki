@@ -1,6 +1,6 @@
 {
   "source_repo": "fabriziosalmi/proxmox-vm-autoscale",
-  "revised_against": "1b8a677d28ff3b98cdfe44a9d37415876424c17a",
+  "revised_against": "2c7ff2892b7f432bdcbe5ccf8c8642d5602013c4",
   "revised_on": "2026-09-07",
-  "notes": "Pages re-checked against v1.6.0 and found current: the sixteen Prometheus series, the three loggers pinned to INFO with propagate false in logging_config.json, the one-core and 512 MB step, and the installer enabling without starting the service were all verified against the source. Limit resolution was read from vm_manager.py _scaling_limit. Field notes were not re-derived from the closed issues this pass."
+  "notes": "Re-checked against v1.7.1. Verified against source: the startup line now carries the version, seventeen Prometheus series (billing_degraded added), the sustained-shrink hold message, the SIGTERM and shutdown lines, and the configuration-validation refusal. Three field notes added for defects fixed since v1.6.0, two of them found by running the service against a real Proxmox VE 9.1.7 node rather than read from the tracker: a benign pvesh warning on stderr disabling the host gate entirely, and an absent vcpus line being read as 1 so a scale-up halved the guest. 'CPU scaling completed for VM <id>' still appears at runtime despite no longer existing as a source literal - it is now built from the resource name - and was deliberately left as quoted."
 }

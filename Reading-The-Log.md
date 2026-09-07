@@ -14,13 +14,16 @@ The lines below are quoted from the current source. Older releases used differen
 
 | Line | Meaning |
 | --- | --- |
-| `Starting VM Autoscaler` | Service start. One per restart, not per cycle |
+| `Starting VM Autoscaler 1.7.1` | Service start, with the version it is running. One per restart, not per cycle |
+| `Configuration: <path>: <message>` | Startup validation found something suspicious but usable — an unknown key, a dead band narrow enough to flap, a `scale_cooldown` below `check_interval` |
 | `Successfully connected to <host> on port <port>` | SSH is up. `Already connected to <host>. Reusing the connection.` on later cycles |
 | `Executing command to check VM status: ...` then `VM <id> is running.` | The guest passed the running check |
 | `Command executed successfully on <host>: qm ...` | The node accepted a command |
 | `Host CPU Usage: 12.40%, Host RAM Usage: 44.10%` | The host headroom check ran, before any per-VM decision |
 | `No CPU scaling required.` / `No RAM scaling required.` | A decision was made: usage sat between the low and high thresholds |
+| `DRY RUN: no command that changes a VM will be issued.` | Once at startup, when `dry_run: true` |
 | `[dry-run] VM 101: would run \`qm set 101 -vcpus 3\`` | `dry_run: true` is set. Nothing is being changed, by design |
+| `VM 101: cpu below its low threshold (1/2 consecutive readings). Holding until it is sustained.` | A shrink is being *considered*. Growing acts on the first reading; shrinking has to be sustained for `scale_down_after_cycles` |
 
 A cycle that checks a VM and then says `No CPU scaling required.` is the service working. Most cycles look like this.
 
@@ -55,6 +58,20 @@ Read the suffix, because it tells you whether the change reached the running gue
 | `Failed to connect to <host> after <n> attempts.` | SSH, after `Retrying connection to <host> in <n> seconds` |
 | `Error processing VM <id> on host <name>: ...` | The catch-all around one VM. The rest of the cycle continues |
 | `No notification method is enabled in configuration` | Notification dispatch only. Scaling is unaffected |
+| `Refusing to start. <n> configuration problem(s) found:` | Startup validation, before anything ran. Every problem is listed, one per line |
+| `Billing is enabled but its history could not be read` | The billing state file was unreadable. It has been preserved as `.corrupt-<timestamp>`, billing writes are off for this run, and **scaling continues** |
+
+## Stopping
+
+| Line | Meaning |
+| --- | --- |
+| `Received SIGTERM; finishing the current VM and stopping.` | A clean stop was requested. The loop finishes the VM it is on rather than being killed mid-command |
+| `Shutting down VM Autoscaler` | The loop has exited and the metrics endpoint is closed |
+
+`systemctl stop` should complete in well under a second. If it takes 45 seconds
+and systemd reports a timeout, you are on a version before **v1.7.0**, which
+handled `SIGINT` only — so every stop was an abrupt kill, including mid-write of
+the billing state file.
 
 ## What changed in v1.6.0, and why your log may look worse
 
@@ -93,7 +110,7 @@ metrics:
   port: 9808
 ```
 
-Sixteen series. The ones that answer the questions in this page without reading a log:
+Seventeen series. The ones that answer the questions in this page without reading a log:
 
 | Series | Answers |
 | --- | --- |
@@ -103,5 +120,7 @@ Sixteen series. The ones that answer the questions in this page without reading 
 | `vm_autoscale_scaling_actions_total` | Actions taken, by resource and direction |
 | `vm_autoscale_vm_running`, `vm_autoscale_vm_cpu_percent`, `vm_autoscale_vm_ram_percent` | Per-VM state as the service sees it |
 | `vm_autoscale_cycles_total`, `vm_autoscale_cycle_duration_seconds`, `vm_autoscale_last_cycle_timestamp_seconds` | Whether the loop is still running, and how long a cycle takes |
+| `vm_autoscale_build_info` | Which version is running, and whether it is in dry-run |
+| `vm_autoscale_billing_degraded` | Billing was disabled because its history was unreadable |
 
 A metric that could not be read is **absent** rather than zero, which is deliberate: absent means unknown, and unknown is exactly the condition that used to scale VMs down by mistake. Alert on staleness of `vm_autoscale_last_cycle_timestamp_seconds` rather than on a gauge reading zero.
