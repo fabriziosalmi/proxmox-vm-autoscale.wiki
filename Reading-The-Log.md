@@ -14,7 +14,7 @@ The lines below are quoted from the current source. Older releases used differen
 
 | Line | Meaning |
 | --- | --- |
-| `Starting VM Autoscaler 1.7.1` | Service start, with the version it is running. One per restart, not per cycle |
+| `Starting VM Autoscaler 1.7.2` | Service start, with the version it is running. One per restart, not per cycle |
 | `Configuration: <path>: <message>` | Startup validation found something suspicious but usable — an unknown key, a dead band narrow enough to flap, a `scale_cooldown` below `check_interval` |
 | `Successfully connected to <host> on port <port>` | SSH is up. `Already connected to <host>. Reusing the connection.` on later cycles |
 | `Executing command to check VM status: ...` then `VM <id> is running.` | The guest passed the running check |
@@ -36,7 +36,9 @@ Read the suffix, because it tells you whether the change reached the running gue
 | `Scaled up vCPUs to 4 for VM 101 (hotplug applied).` | Live. The guest has it now |
 | `RAM balloon set to 4096 MB for VM 101 (hotplug applied).` | Live |
 | `CPU cores config set to 4 for VM 101.` | The stored configuration. `cores` takes effect on the next boot; `vcpus` is what moves live |
-| `RAM config set to 4096 MB for VM 101 (requires reboot).` | **Pending.** Hotplug was unavailable, so the change is queued and Proxmox shows it in orange |
+| `RAM set to 4096 MB for VM 101 (hotplug applied).` | Live, and the ceiling moved with it — the target was above `memory`, so a DIMM was hotplugged |
+| `VM 101: RAM set to 4096 MB, but the guest cannot take the change live. Enable 'hotplug: memory' for live memory scaling. It applies on the next reboot.` | **Pending.** The sentence in the middle names the one thing in the way: the guest is stopped, `hotplug: memory` is off, or NUMA is disabled |
+| `RAM set to 4096 MB for VM 101.` | The guest is not running, so there was nothing to apply live |
 | `VM 101: Enabling NUMA for memory hotplug support` | `auto_configure_hotplug` is doing its work. NUMA is a topology change and needs one guest reboot before memory hotplug works |
 | `VM 101: Enabling hotplug for cpu,memory,network,disk,usb` | Same |
 | `CPU scaling completed for VM 101` / `RAM scaling completed for VM 101` | The action finished without raising |

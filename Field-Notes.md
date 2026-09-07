@@ -28,6 +28,52 @@ service against a real Proxmox VE 9.1.7 node, where it was completely inert
 while 303 unit tests passed. Cleaning up the stale ACL entry removes the noise
 either way.
 
+## RAM never grows, and the log shows the node refusing every attempt
+
+```
+[ERROR] Failed to set RAM to 2560: `qm set 101 -balloon 2560` failed on VM 101
+        with exit status 255: balloon value too large
+        (must be smaller than assigned memory)
+```
+
+Two values, and confusing them broke RAM scaling outright. `memory` is the
+**ceiling** — the most the guest may ever have. `balloon` is the
+**allocation** — what it has right now. Proxmox refuses any configuration where
+the second exceeds the first, in either direction.
+
+The service read `memory` as the current value and always wrote `balloon`, so a
+scale-up computed `memory + 512` and asked for a balloon above its own ceiling.
+That is rejected on **every guest whose balloon sits at its ceiling**, which is
+the Proxmox default and the state the shipped example configuration produces.
+
+```bash
+qm config <vmid> | grep -E '^(memory|balloon):'
+```
+
+Equal values mean the guest is at its ceiling. Note that an absent `balloon`
+line is not zero — it means the allocation tracks `memory`. `balloon: 0` is
+different again: ballooning is switched off and `memory` is the allocation.
+
+Fixed in **v1.7.2**: the balloon alone moves under the ceiling, and both move
+together in a single command above it. Found by the end-to-end suite on its
+first run against a real node, while 344 unit tests passed — every fixture
+encoded the same wrong assumption the code did.
+
+### A related trap if you are doing this by hand
+
+Lowering `memory` on a **running** guest unplugs a DIMM, and the guest is
+entitled to refuse:
+
+```
+try to unplug memory dimm dimm1
+memory: hotplug problem - 400 Parameter verification failed.
+dimm1: error unplug memory module
+```
+
+Proxmox writes the new value **anyway**, so the configuration and the guest end
+up disagreeing. The service does not use that path — a scale-down deflates the
+balloon instead, which returns the memory just as effectively.
+
 ## A scale-up made the guest smaller
 
 A guest with four cores, all online, asked to scale **up** and came back with
