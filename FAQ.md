@@ -16,6 +16,43 @@ One core, or 512 MB of RAM, per decision. Movement is bounded by `scaling_limits
 
 NUMA misbehaves below 1 GB. Setting a lower floor is asking for trouble that has nothing to do with this project.
 
+**Omitting the key is not the same as leaving it at the example value.** If
+`min_ram_mb` is absent from `scaling_limits` and there is no legacy `min_ram`, the
+built-in fallback is **512**, which is the floor this answer just told you to stay
+above. The `scaling_limits` section as a whole is mandatory and the service refuses
+to start without it, but an individual key inside it is not, and dropping one is
+silent. Write the floors you want rather than relying on the defaults.
+
+### Where does a limit actually come from?
+
+Four sources, most specific first. The first one that has a non-null value wins:
+
+1. the VM's own `scaling_limits` block, inside its entry in `virtual_machines`
+2. the global `scaling_limits` section
+3. a flat top-level key from the older configuration layout (`max_cores`,
+   `max_ram`, `min_ram`)
+4. the built-in default: `min_cores` 1, `max_cores` 8, `min_ram_mb` 512,
+   `max_ram_mb` 16384
+
+The per-VM block is the part worth knowing about, because it is what lets a
+two-core web server and a sixteen-core database sit in the same instance:
+
+```yaml
+virtual_machines:
+  - vm_id: 101
+    scaling_limits:
+      max_cores: 16
+      max_ram_mb: 32768
+```
+
+Any key you omit there falls through to the global section, so a per-VM block is
+an override of the keys you name and nothing else.
+
+Note the name change between layers: the `scaling_limits` keys are `max_ram_mb`
+and `min_ram_mb`, while the legacy flat keys they fall back to are `max_ram` and
+`min_ram`. A configuration that still uses the old names keeps working, and one
+that mixes the two takes the `scaling_limits` value.
+
 ### Can it scale LXC containers?
 
 No. That is [proxmox-lxc-autoscale](https://github.com/fabriziosalmi/proxmox-lxc-autoscale), and there is a model-driven variant, [proxmox-lxc-autoscale-ml](https://github.com/fabriziosalmi/proxmox-lxc-autoscale-ml), for LXC scaling that is not threshold-based.

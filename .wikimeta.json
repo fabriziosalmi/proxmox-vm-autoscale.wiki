@@ -1,0 +1,6 @@
+{
+  "source_repo": "fabriziosalmi/proxmox-vm-autoscale",
+  "revised_against": "1b8a677d28ff3b98cdfe44a9d37415876424c17a",
+  "revised_on": "2026-09-07",
+  "notes": "Pages re-checked against v1.6.0 and found current: the sixteen Prometheus series, the three loggers pinned to INFO with propagate false in logging_config.json, the one-core and 512 MB step, and the installer enabling without starting the service were all verified against the source. Limit resolution was read from vm_manager.py _scaling_limit. Field notes were not re-derived from the closed issues this pass."
+}
